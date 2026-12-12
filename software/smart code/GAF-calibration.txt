@@ -1,0 +1,24 @@
+L150 C30D SE — boot-only gyro bias calibration
+
+IMU_Init is called only from main startup and ignores repeat calls.
+Each power-on or MCU reset starts one GAF calibration attempt.
+Confidence 3 and stationary flag 1/2 for one second completes the attempt.
+The Q12 gyro bias is copied to a fixed RAM value, then GAF/eDMP is disabled.
+Afterward, six-axis sensor registers are polled from the main loop with a
+5 ms scheduling interval; actual timing includes OLED/foreground delays.
+Displayed angular velocity subtracts the fixed boot bias once.
+Fused attitude and GAF frame count no longer update after calibration;
+diagnostic AGE measures successful raw-register reads in this phase.
+
+A failed or timed-out attempt is not restarted automatically.
+Power-cycle or reset to calibrate again. Raw acquisition may recover from
+communication errors without restarting calibration. If disabling GAF fails,
+ERROR is retained and processing stops until reset.
+
+The recalibration menu and its button handlers have been removed.
+Motor start/stop remains independent of IMU, as in the current user version.
+No changes to steering PID timing or the diagnostic menu pages.
+
+Verify on hardware: stationary startup CAL -> READY; rotate afterward to
+check live angular velocity; confirm no menu recalibration item, and reset
+to repeat CAL. Compilation alone does not verify device behavior.
