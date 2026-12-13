@@ -1,4 +1,4 @@
-﻿#include "element.h"
+#include "element.h"
 #include "pid.h"
 static uint32_t confirm, centered;
 static int8_t direction;
@@ -50,9 +50,7 @@ uint8_t Element_Update(Steering_State *s, const Gray_State *g)
         if (!same_corner)
             left_corner = 1;
         if (left_corner && direction * s->corner_yaw >= ELEMENT_ARC_EXIT_MIN_DEG && g->valid &&
-            (bits & ELEMENT_CENTER_MASK) && !(bits & ELEMENT_EDGE_MASK) &&
-            g->error1000 >= -ELEMENT_ARC_CENTER_ERROR_MAX &&
-            g->error1000 <= ELEMENT_ARC_CENTER_ERROR_MAX)
+            (bits & ELEMENT_CENTER_MASK) && !(bits & ELEMENT_EDGE_MASK))
         {
             if (++centered >= ELEMENT_ARC_EXIT_TICKS)
                 return ELEMENT_FINISHED;
@@ -63,18 +61,7 @@ uint8_t Element_Update(Steering_State *s, const Gray_State *g)
     return ELEMENT_NONE;
 }
 
-/* 转弯期间保留灰度反馈；丢线时沿锁定方向转弯，居中后允许纠偏稳定再退出。 */
-float Element_ArcRate(const Gray_State *g, float gray_rate)
+float Element_ArcRate(void)
 {
-    float u;
-    if (!g->valid)
-        return direction * ELEMENT_ARC_LOST_RATE_DPS;
-    u = gray_rate * ELEMENT_ARC_GRAY_GAIN;
-    if (!centered && direction * u < ELEMENT_ARC_MIN_RATE_DPS)
-        u = direction * ELEMENT_ARC_MIN_RATE_DPS;
-    if (u > ELEMENT_ARC_MAX_RATE_DPS)
-        u = ELEMENT_ARC_MAX_RATE_DPS;
-    if (u < -ELEMENT_ARC_MAX_RATE_DPS)
-        u = -ELEMENT_ARC_MAX_RATE_DPS;
-    return u;
+    return direction * ELEMENT_ARC_RATE_DPS;
 }

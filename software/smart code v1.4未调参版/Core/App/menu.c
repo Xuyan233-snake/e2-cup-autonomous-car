@@ -1,4 +1,5 @@
-﻿#include "menu.h"
+#include "square.h"
+#include "menu.h"
 #include "main.h"
 #include "oled.h"
 #include "gray_display.h"
@@ -11,8 +12,8 @@
 static unsigned page, cursor, loop, detail;
 static uint8_t raw_prev=1, stable=1, held;
 static uint32_t changed, pressed, last_draw;
-enum { HOME, GRAY, ENCODER, TRACK, IMU, LOOPS, PARAM };
-static const char *loops[]={"Steering PID","Yaw rate PI","Speed PI","Back"};
+enum { HOME, GRAY, ENCODER, TRACK, IMU, LOOPS, PARAM, SQUARE };
+static const char *loops[]={"Steering PD","Yaw rate PI","Speed PI","Back"};
 
 /* 按键消抖：返回0表示无事件，1表示短按松手，2表示一次长按。 */
 static int key(void)
@@ -58,7 +59,7 @@ static void gain_line(unsigned row,const char *name,float v) {
 }
 static void draw(void) {
  char b[24];unsigned i,n;
- const char *home[]={"Start tracking","Gray monitor","Encoder","PID view","IMU monitor"};
+ const char *home[]={"Start tracking","Gray monitor","Encoder","PID view","IMU monitor","Start square"};
  Steering_State motor;
  if(page==GRAY) {GrayDisplay_Update();return;}
  if(page==IMU) {IMU_Page();return;}
@@ -66,9 +67,15 @@ static void draw(void) {
  Steering_GetState(&motor);
  if(page==HOME || page==LOOPS) {
   for(i=0;i<4;i++) {
-   n=cursor/4*4+i;if(n>=(page==HOME?5u:4u))break;
+   n=cursor/4*4+i;if(n>=(page==HOME?6u:4u))break;
    snprintf(b,sizeof(b),"%c%s",n==cursor?'>':' ',page==HOME?home[n]:loops[n]);line(i,b);
   }
+ } else if(page==SQUARE) {
+  const char *status[]={"Stopped","Straight","Right turn","Done","IMU stop"};
+  snprintf(b,sizeof(b),"Square %u/4",Square_Side);line(0,b);
+  line(1,status[Square_Phase]);
+  line(2,Square_Phase==SQ_STRAIGHT || Square_Phase==SQ_TURN?"Long: stop":"Long: start");
+  line(3,"Short: back/stop");
  } else if(page==TRACK) {
   Gray_State g;float rate;Gray_GetState(&g);
   if(!Steering_Enable) line(0,"STOPPED");
@@ -86,8 +93,8 @@ static void draw(void) {
   line(3,"Trip / Long:back");
  } else if(page==PARAM) {
   if(loop==0) {
-   line(0,"Steering PID");gain_line(1,"Kp",Steering_Kp);
-   gain_line(2,"Ki",Steering_Ki);gain_line(3,"Kd",Steering_Kd);
+   line(0,"Steering PD");gain_line(1,"Kp",Steering_Kp);
+   gain_line(2,"Kd",Steering_Kd);line(3,"Long: back");
   } else if(loop==1) {
    line(0,"Yaw rate PI");gain_line(1,"Kp",Steering_RateKp);
    gain_line(2,"Ki",Steering_RateKi);line(3,"Long: back");
@@ -118,20 +125,25 @@ void Menu_Init(void)
 /* Short cycles, long selects. PID pages never write control parameters. */
 void Menu_Poll(void) {
  int e=key();
- if(page==TRACK && e) {
+ if(page==SQUARE && e) {
+  if(e==1){Square_Stop();page=HOME;cursor=5;}
+  else if(Square_Phase==SQ_STRAIGHT || Square_Phase==SQ_TURN) Square_Stop();
+  else Square_Start();
+ } else if(page==TRACK && e) {
   if(e==2) Steering_SetEnabled(!Steering_Enable);
   else {Steering_SetEnabled(0);page=HOME;cursor=0;}
  } else if(Steering_Enable && e) {
   Steering_SetEnabled(0);page=HOME;cursor=0;
  } else if(e) {
   if(page==HOME) {
-   if(e==1)cursor=(cursor+1)%5;
+   if(e==1)cursor=(cursor+1)%6;
    else switch(cursor) {
     case 0:page=TRACK;break;
     case 1:page=GRAY;break;
     case 2:page=ENCODER;break;
     case 3:page=LOOPS;cursor=0;break;
     case 4:page=IMU;break;
+    case 5:page=SQUARE;Square_Start();break;
    }
   } else if(page==LOOPS) {
    if(e==1)cursor=(cursor+1)%4;
